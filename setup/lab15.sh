@@ -1,0 +1,1107 @@
+#!/usr/bin/env bash
+# Pregatirea containerului pentru Laboratorul 15: PHP si MySQL
+# Rulare: curl -fsSL https://raw.githubusercontent.com/dariaandone/pw-labs/main/setup/lab15.sh | bash
+set -e
+
+SITE="$HOME/site"
+DATE="$HOME/date"
+
+echo "==> 1/6 Instalez Nginx, PHP si MySQL (prima data dureaza cateva minute)"
+sudo apt-get update -qq -o Acquire::Check-Date=false
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx curl php-fpm php-cli php-mbstring php-mysql mysql-server > /dev/null
+PHPV=$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')
+
+echo "==> 2/6 Pornesc PHP-FPM (php$PHPV-fpm) si MySQL"
+sudo service php$PHPV-fpm start > /dev/null || sudo service php$PHPV-fpm restart > /dev/null
+# Clientul mysql trimite textul in UTF-8 (altfel diacriticele se strica in baza de date)
+printf '[client]\ndefault-character-set = utf8mb4\n' | sudo tee /etc/mysql/conf.d/romana.cnf > /dev/null
+sudo service mysql start > /dev/null 2>&1 || true
+# In container, folderul socketului ramane uneori 700: doar root s-ar putea conecta
+sudo chmod 755 /var/run/mysqld 2> /dev/null || true
+for i in $(seq 1 30); do
+    sudo mysqladmin ping > /dev/null 2>&1 && break
+    sleep 1
+done
+if ! sudo mysqladmin ping > /dev/null 2>&1; then
+    echo "MySQL nu a pornit. Chemati profesorul."
+    exit 1
+fi
+
+echo "==> 3/6 Pregatesc folderul site-ului: $SITE"
+if [ -d "$SITE" ]; then
+    VECHI="$SITE-vechi-$(date +%H%M%S)"
+    mv "$SITE" "$VECHI"
+    echo "    Exista deja un site. L-am mutat in $VECHI"
+fi
+mkdir -p "$SITE"
+cd "$SITE"
+mkdir -p admin css imagini parti
+cat > admin/iesire.php <<'SFARSIT_FISIER'
+<?php
+require '../parti/functii.php';
+pornesteSesiunea();
+
+$_SESSION = [];
+session_destroy();
+
+header('Location: login.php');
+exit;
+SFARSIT_FISIER
+cat > admin/login.php <<'SFARSIT_FISIER'
+<?php
+require '../parti/functii.php';
+require '../parti/config.php';
+pornesteSesiunea();
+
+$eroare = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (password_verify($_POST['parola'] ?? '', PAROLA_ADMIN)) {
+        session_regenerate_id(true);
+        $_SESSION['admin'] = true;
+        header('Location: rezervari.php');
+        exit;
+    }
+    $eroare = 'Parolă greșită.';
+}
+
+$titlu = 'Autentificare | Boabe';
+$pagina = '';
+require '../parti/antet.php';
+?>
+    <main>
+        <h1>Panoul de administrare</h1>
+
+<?php if ($eroare !== ''): ?>
+        <p class="erori"><?= e($eroare) ?></p>
+<?php endif; ?>
+
+        <form action="login.php" method="post">
+            <p>
+                <label for="parola">Parolă</label>
+                <input type="password" id="parola" name="parola" required>
+            </p>
+            <button type="submit">Intră</button>
+        </form>
+    </main>
+
+<?php require '../parti/subsol.php'; ?>
+SFARSIT_FISIER
+cat > admin/rezervari.php <<'SFARSIT_FISIER'
+<?php
+require '../parti/functii.php';
+require '../parti/doar-admin.php';
+
+// 1. Citim toate rezervările din fișier
+$rezervari = [];
+if (file_exists(FISIER_REZERVARI)) {
+    $fisier = fopen(FISIER_REZERVARI, 'r');
+    while (($rand = fgetcsv($fisier)) !== false) {
+        $rezervari[] = $rand;
+    }
+    fclose($fisier);
+}
+
+// 2. Păstrăm doar ziua aleasă, dacă s-a ales una
+$zi = $_GET['zi'] ?? '';
+if ($zi !== '') {
+    $dinZiua = [];
+    foreach ($rezervari as $r) {
+        if ($r[1] === $zi) {
+            $dinZiua[] = $r;
+        }
+    }
+    $rezervari = $dinZiua;
+}
+
+// 3. Câte persoane vin în total
+$totalPersoane = 0;
+foreach ($rezervari as $r) {
+    $totalPersoane += $r[3];
+}
+
+$titlu = 'Rezervări | Boabe';
+$pagina = '';
+require '../parti/antet.php';
+?>
+    <main>
+        <h1>Rezervări</h1>
+        <p><a href="iesire.php">Ieșire din panou</a></p>
+
+        <form action="rezervari.php" method="get">
+            <p>
+                <label for="zi">Ziua</label>
+                <input type="date" id="zi" name="zi" value="<?= e($zi) ?>">
+            </p>
+            <button type="submit">Arată</button>
+        </form>
+
+        <p><?= count($rezervari) ?> rezervări, <?= $totalPersoane ?> persoane.</p>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Data</th>
+                    <th>Ora</th>
+                    <th>Pers.</th>
+                    <th>Zona</th>
+                    <th>Nume</th>
+                    <th>Telefon</th>
+                    <th>Mesaj</th>
+                </tr>
+            </thead>
+            <tbody>
+<?php foreach ($rezervari as $r): ?>
+                <tr>
+                    <td><?= e($r[1]) ?></td>
+                    <td><?= e($r[2]) ?></td>
+                    <td><?= e($r[3]) ?></td>
+                    <td><?= e($r[4]) ?></td>
+                    <td><?= e($r[5]) ?></td>
+                    <td><?= e($r[6]) ?></td>
+                    <td><?= e($r[9]) ?></td>
+                </tr>
+<?php endforeach; ?>
+            </tbody>
+        </table>
+    </main>
+
+<?php require '../parti/subsol.php'; ?>
+SFARSIT_FISIER
+cat > contact.php <<'SFARSIT_FISIER'
+<?php
+require 'parti/functii.php';
+$titlu = 'Contact | Boabe';
+$pagina = 'contact.php';
+require 'parti/antet.php';
+?>
+    <main>
+        <h1>Contact</h1>
+
+        <div class="doua-coloane">
+            <section id="adresa">
+                <h2>Unde ne găsiți</h2>
+                <p>Strada Teilor nr. 12</p>
+                <p>Telefon: <a href="tel:+40700000000">0700 000 000</a></p>
+                <p>E-mail: <a href="mailto:salut@boabe.example">salut@boabe.example</a></p>
+            </section>
+
+            <section id="program">
+                <h2>Program</h2>
+                <ul>
+                    <li>Luni - Vineri: 7:30 - 20:00</li>
+                    <li>Sâmbătă - Duminică: 9:00 - 18:00</li>
+                </ul>
+            </section>
+        </div>
+    </main>
+
+<?php require 'parti/subsol.php'; ?>
+SFARSIT_FISIER
+cat > css/stil.css <<'SFARSIT_FISIER'
+/* Stilul site-ului Boabe */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    line-height: 1.6;
+    color: #3b2a20;
+    background-color: #fdf8f2;
+}
+
+h1,
+h2 {
+    font-family: Georgia, "Times New Roman", serif;
+    color: #6b3e26;
+}
+
+a {
+    color: #a0522d;
+}
+
+header,
+footer {
+    padding: 16px;
+    background-color: #3b2a20;
+    color: #fdf8f2;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+nav ul {
+    display: flex;
+    gap: 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+nav a {
+    color: #fdf8f2;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+nav a.activ {
+    text-decoration: underline;
+}
+
+main {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+#oferta ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 0;
+    list-style: none;
+}
+
+#oferta li {
+    flex: 1 1 200px;
+    padding: 12px;
+    border: 1px solid #e0d2c3;
+    border-radius: 8px;
+    background-color: #ffffff;
+}
+
+.pret {
+    color: #a0522d;
+    font-weight: bold;
+}
+
+table {
+    width: 100%;
+    margin-bottom: 24px;
+    border-collapse: collapse;
+}
+
+caption {
+    font-weight: bold;
+    text-align: left;
+}
+
+th,
+td {
+    padding: 8px;
+    border-bottom: 1px solid #e0d2c3;
+    text-align: left;
+}
+
+footer p {
+    margin: 0;
+    text-align: center;
+}
+
+/* Lab 6: grid */
+
+img {
+    max-width: 100%;
+    height: auto;
+}
+
+#galerie {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+
+#galerie h2 {
+    grid-column: 1 / -1;
+}
+
+.doua-coloane {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+}
+
+/* Lab 6: ecrane mici */
+
+@media (max-width: 600px) {
+    header {
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    #galerie,
+    .doua-coloane {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Lab 7: formularul de rezervare */
+form {
+    display: grid;
+    gap: 16px;
+    max-width: 480px;
+    accent-color: #6b3e26;
+}
+form p {
+    margin: 0;
+}
+label {
+    display: block;
+    margin-bottom: 4px;
+    font-weight: bold;
+}
+input,
+select,
+textarea {
+    width: 100%;
+    padding: 8px;
+    border: 1px solid #c9b6a3;
+    border-radius: 6px;
+    font: inherit;
+}
+input[type="radio"],
+input[type="checkbox"] {
+    width: auto;
+}
+fieldset {
+    border: 1px solid #e0d2c3;
+    border-radius: 8px;
+}
+fieldset label {
+    display: inline-block;
+    margin-right: 16px;
+    font-weight: normal;
+}
+button {
+    justify-self: start;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 6px;
+    background-color: #6b3e26;
+    color: #fdf8f2;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+button:hover {
+    background-color: #3b2a20;
+}
+input:focus,
+select:focus,
+textarea:focus,
+button:focus {
+    outline: 3px solid #e8c39e;
+    outline-offset: 2px;
+}
+input:user-invalid,
+select:user-invalid,
+textarea:user-invalid {
+    border-color: #b00020;
+}
+
+/* Lab 8: deschis sau închis */
+.stare {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 16px;
+    font-weight: bold;
+}
+
+.deschis {
+    background-color: #d4edda;
+    color: #1e5631;
+}
+
+.inchis {
+    background-color: #f3e3e6;
+    color: #8b1e3f;
+}
+
+/* Lab 9: mesajele de eroare */
+.erori {
+    padding: 12px 12px 12px 32px;
+    border-left: 4px solid #b00020;
+    background-color: #fbe9eb;
+}
+SFARSIT_FISIER
+cat > imagini/cafea.svg <<'SFARSIT_FISIER'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#e8d5c0"/>
+  <ellipse cx="200" cy="225" rx="130" ry="30" fill="#fdf8f2"/>
+  <path d="M110 120 h180 v60 a90 70 0 0 1 -180 0 z" fill="#fdf8f2"/>
+  <path d="M290 135 a30 30 0 0 1 0 50" fill="none" stroke="#fdf8f2" stroke-width="12"/>
+  <ellipse cx="200" cy="120" rx="90" ry="18" fill="#a0522d"/>
+  <path d="M200 108 q-25 6 0 22 q25 -16 0 -22" fill="#fdf8f2"/>
+</svg>
+SFARSIT_FISIER
+cat > imagini/desert.svg <<'SFARSIT_FISIER'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#f3e3e6"/>
+  <ellipse cx="200" cy="230" rx="150" ry="28" fill="#ffffff"/>
+  <path d="M90 210 L300 210 L300 150 L90 120 z" fill="#f5e6c8"/>
+  <path d="M90 120 L300 150 L300 135 L90 105 z" fill="#8b1e3f"/>
+  <path d="M90 210 L300 210 L300 196 L90 196 z" fill="#c49a6c"/>
+  <circle cx="150" cy="112" r="10" fill="#8b1e3f"/>
+  <circle cx="200" cy="120" r="10" fill="#8b1e3f"/>
+  <circle cx="250" cy="128" r="10" fill="#8b1e3f"/>
+</svg>
+SFARSIT_FISIER
+cat > imagini/logo.svg <<'SFARSIT_FISIER'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <circle cx="50" cy="50" r="48" fill="#6b3e26"/>
+  <path d="M28 44 h38 v14 a19 19 0 0 1 -38 0 z" fill="#fdf8f2"/>
+  <path d="M66 48 a8 8 0 0 1 0 14" fill="none" stroke="#fdf8f2" stroke-width="4"/>
+  <path d="M38 36 q-4 -6 0 -12 M48 36 q-4 -6 0 -12 M58 36 q-4 -6 0 -12" fill="none" stroke="#fdf8f2" stroke-width="3" stroke-linecap="round"/>
+</svg>
+SFARSIT_FISIER
+cat > imagini/terasa.svg <<'SFARSIT_FISIER'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#cfe3ec"/>
+  <rect y="220" width="400" height="80" fill="#c49a6c"/>
+  <path d="M60 110 q60 -50 120 0 z" fill="#6b3e26"/>
+  <rect x="117" y="110" width="6" height="110" fill="#3b2a20"/>
+  <path d="M220 110 q60 -50 120 0 z" fill="#a0522d"/>
+  <rect x="277" y="110" width="6" height="110" fill="#3b2a20"/>
+  <rect x="85" y="200" width="70" height="8" fill="#3b2a20"/>
+  <rect x="245" y="200" width="70" height="8" fill="#3b2a20"/>
+</svg>
+SFARSIT_FISIER
+cat > index.php <<'SFARSIT_FISIER'
+<?php
+require 'parti/functii.php';
+$titlu = 'Boabe, cafenea de cartier';
+$pagina = 'index.php';
+require 'parti/antet.php';
+?>
+    <main>
+        <h1>Boabe, cafenea de cartier</h1>
+<?php if (isset($_COOKIE['nume'])): ?>
+        <p>Bună, <?= e($_COOKIE['nume']) ?>! Ne bucurăm să vă vedem din nou.</p>
+<?php endif; ?>
+        <p>Deschisă din 2019. Cafea prăjită de noi, deserturi făcute în casă.</p>
+
+<?php
+if (esteDeschis()) {
+    echo '<p class="stare deschis">Acum suntem deschiși</p>';
+} else {
+    echo '<p class="stare inchis">Acum suntem închiși</p>';
+}
+?>
+
+        <section id="despre">
+            <h2>Despre noi</h2>
+            <p>Prăjim cafeaua <strong>în fiecare marți</strong>, în cantități mici, ca să ajungă la voi proaspătă. Deserturile le face Ioana, în bucătăria din spate, după rețetele bunicii ei.</p>
+            <p>La noi puteți lucra liniștiți: avem internet rapid, prize la fiecare masă și o terasă deschisă din aprilie până în octombrie.</p>
+        </section>
+
+        <section id="oferta">
+            <h2>Oferta zilei</h2>
+            <ul>
+                <li>Espresso dublu <span class="pret">12 lei</span></li>
+                <li>Cheesecake cu vișine <span class="pret">18 lei</span></li>
+                <li>Limonadă cu mentă <span class="pret">14 lei</span></li>
+            </ul>
+            <p>Comandați oricare două și primiți <strong>10% reducere</strong>.</p>
+        </section>
+
+        <section id="preparare">
+            <h2>Cum ne pregătim cafeaua</h2>
+            <ol>
+                <li>Alegem boabele de la ferme mici.</li>
+                <li>Le prăjim marțea.</li>
+                <li>Le măcinăm chiar înainte de preparare.</li>
+            </ol>
+        </section>
+
+        <section id="galerie">
+            <h2>Galerie</h2>
+            <img src="imagini/cafea.svg" alt="Ceașcă de cappuccino cu o inimă desenată în spumă">
+            <img src="imagini/desert.svg" alt="Felie de cheesecake cu vișine">
+            <img src="imagini/terasa.svg" alt="Terasa cafenelei, cu mese și umbrele">
+        </section>
+    </main>
+
+<?php require 'parti/subsol.php'; ?>
+SFARSIT_FISIER
+cat > meniu.php <<'SFARSIT_FISIER'
+<?php
+require 'parti/functii.php';
+
+$cafea = [
+    ['nume' => 'Espresso',   'mic' => 9,  'mare' => 12],
+    ['nume' => 'Cappuccino', 'mic' => 12, 'mare' => 15],
+    ['nume' => 'Latte',      'mic' => 13, 'mare' => 16],
+    ['nume' => 'Flat white', 'mic' => 14, 'mare' => null],
+];
+
+$deserturi = [
+    ['nume' => 'Cheesecake cu vișine', 'pret' => 18],
+    ['nume' => 'Brioșă cu afine',      'pret' => 11],
+    ['nume' => 'Tartă cu lămâie',      'pret' => 16],
+];
+
+$q = trim($_GET['q'] ?? '');
+if ($q !== '') {
+    $cafea = cauta($cafea, $q);
+    $deserturi = cauta($deserturi, $q);
+}
+
+$titlu = 'Meniu | Boabe';
+$pagina = 'meniu.php';
+require 'parti/antet.php';
+?>
+    <main>
+        <h1>Meniu</h1>
+
+        <form action="meniu.php" method="get" role="search">
+            <p>
+                <label for="q">Caută în meniu</label>
+                <input type="search" id="q" name="q" value="<?= e($q) ?>">
+            </p>
+            <button type="submit">Caută</button>
+        </form>
+
+<?php if ($q !== ''): ?>
+        <p>Rezultate pentru: <strong><?= e($q) ?></strong>. <a href="meniu.php">Tot meniul</a></p>
+<?php endif; ?>
+
+        <table>
+            <caption>Cafea</caption>
+            <thead>
+                <tr>
+                    <th>Produs</th>
+                    <th>Mic</th>
+                    <th>Mare</th>
+                </tr>
+            </thead>
+            <tbody>
+<?php foreach ($cafea as $produs): ?>
+                <tr>
+                    <td><?= $produs['nume'] ?></td>
+                    <td><?= pret($produs['mic']) ?></td>
+                    <td><?= pret($produs['mare']) ?></td>
+                </tr>
+<?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <table>
+            <caption>Deserturi</caption>
+            <thead>
+                <tr>
+                    <th>Produs</th>
+                    <th>Porție</th>
+                </tr>
+            </thead>
+            <tbody>
+<?php foreach ($deserturi as $produs): ?>
+                <tr>
+                    <td><?= $produs['nume'] ?></td>
+                    <td><?= pret($produs['pret']) ?></td>
+                </tr>
+<?php endforeach; ?>
+            </tbody>
+        </table>
+
+        <p>Prețurile includ TVA.</p>
+    </main>
+
+<?php require 'parti/subsol.php'; ?>
+SFARSIT_FISIER
+cat > multumim.php <<'SFARSIT_FISIER'
+<?php
+require 'parti/functii.php';
+$titlu = 'Mulțumim | Boabe';
+$pagina = '';
+require 'parti/antet.php';
+?>
+    <main>
+        <h1>Mulțumim!</h1>
+        <p>Am primit rezervarea. Vă așteptăm!</p>
+        <p><a href="index.php">Înapoi la pagina principală</a></p>
+    </main>
+
+<?php require 'parti/subsol.php'; ?>
+SFARSIT_FISIER
+cat > parti/antet.php <<'SFARSIT_FISIER'
+<?php
+// Începutul fiecărei pagini. Înainte de include, pagina stabilește $titlu și $pagina.
+$linkuri = [
+    'index.php' => 'Acasă',
+    'meniu.php' => 'Meniu',
+    'contact.php' => 'Contact',
+    'rezervare.php' => 'Rezervare',
+];
+?>
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= $titlu ?></title>
+    <link rel="stylesheet" href="/css/stil.css">
+</head>
+<body>
+    <header>
+        <img src="/imagini/logo.svg" alt="Boabe" width="64" height="64">
+        <nav>
+            <ul>
+<?php foreach ($linkuri as $adresa => $text): ?>
+<?php if ($adresa == $pagina): ?>
+                <li><a href="/<?= $adresa ?>" class="activ"><?= $text ?></a></li>
+<?php else: ?>
+                <li><a href="/<?= $adresa ?>"><?= $text ?></a></li>
+<?php endif; ?>
+<?php endforeach; ?>
+            </ul>
+        </nav>
+    </header>
+SFARSIT_FISIER
+cat > parti/config.php <<'SFARSIT_FISIER'
+<?php
+// Hash-ul parolei de administrator, generat cu password_hash().
+// Ghilimele simple: în ghilimele duble, PHP ar încerca să înlocuiască $2y, $10... ca variabile.
+const PAROLA_ADMIN = '$2y$10$VkeaqBFfabjYYhkCngtzPOGbjwzNeg8M9UnBhSYxlqINR5qPGafIm';
+SFARSIT_FISIER
+cat > parti/doar-admin.php <<'SFARSIT_FISIER'
+<?php
+// Se include la începutul fiecărei pagini de administrare.
+// Cine nu s-a autentificat e trimis la login.php.
+pornesteSesiunea();
+
+if (empty($_SESSION['admin'])) {
+    header('Location: login.php');
+    exit;
+}
+SFARSIT_FISIER
+cat > parti/functii.php <<'SFARSIT_FISIER'
+<?php
+// Funcțiile folosite pe toate paginile site-ului
+
+date_default_timezone_set('Europe/Bucharest');
+
+// Prețul afișat: 12 -> "12 lei"; fără preț -> "-"
+function pret($lei)
+{
+    if ($lei === null) {
+        return '-';
+    }
+    return $lei . ' lei';
+}
+
+// Este cafeneaua deschisă acum?
+function esteDeschis()
+{
+    $zi = date('N');     // ziua săptămânii: 1 = luni ... 7 = duminică
+    $ora = date('H:i');  // ora, de exemplu 14:05
+
+    if ($zi <= 5) {
+        return $ora >= '07:30' && $ora < '20:00';
+    }
+    return $ora >= '09:00' && $ora < '18:00';
+}
+
+// Lab 9: textul venit de la vizitator, făcut sigur pentru HTML
+function e($text)
+{
+    return htmlspecialchars($text);
+}
+
+// Lab 9: produsele al căror nume conține textul căutat
+function cauta($produse, $text)
+{
+    $gasite = [];
+    foreach ($produse as $produs) {
+        if (mb_stripos($produs['nume'], $text) !== false) {
+            $gasite[] = $produs;
+        }
+    }
+    return $gasite;
+}
+
+// Lab 9: fișierul cu rezervări, în afara folderului site-ului
+const FISIER_REZERVARI = '/home/student/date/rezervari.csv';
+
+// Lab 10: pornește sesiunea, cu un cookie pe care JavaScript nu îl poate citi
+function pornesteSesiunea()
+{
+    session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
+    session_start();
+}
+SFARSIT_FISIER
+cat > parti/subsol.php <<'SFARSIT_FISIER'
+    <footer>
+        <p>Strada Teilor nr. 12 · Luni - Vineri: 7:30 - 20:00 · Sâmbătă - Duminică: 9:00 - 18:00</p>
+        <p>© <?= date('Y') ?> Boabe</p>
+    </footer>
+</body>
+</html>
+SFARSIT_FISIER
+cat > rezerva.php <<'SFARSIT_FISIER'
+<?php
+// Primește formularul de rezervare: verifică datele, le salvează, trimite la pagina de mulțumire
+require 'parti/functii.php';
+
+// Aici se ajunge doar prin trimiterea formularului
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: rezervare.php');
+    exit;
+}
+
+// 1. Citim datele. Dacă un câmp lipsește, ?? pune în loc un text gol.
+$nume     = trim($_POST['nume'] ?? '');
+$telefon  = trim($_POST['telefon'] ?? '');
+$email    = trim($_POST['email'] ?? '');
+$data     = $_POST['data'] ?? '';
+$ora      = $_POST['ora'] ?? '';
+$persoane = $_POST['persoane'] ?? '';
+$zona     = $_POST['zona'] ?? '';
+$ocazie   = $_POST['ocazie'] ?? '';
+$mesaj    = trim($_POST['mesaj'] ?? '');
+$newsletter = isset($_POST['newsletter']) ? 'da' : 'nu';
+
+// 2. Verificăm fiecare câmp, cu aceleași reguli ca în formular
+$erori = [];
+
+if ($nume === '' || mb_strlen($nume) > 100) {
+    $erori[] = 'Scrieți numele (cel mult 100 de caractere).';
+}
+if (!preg_match('/^0[0-9]{9}$/', $telefon)) {
+    $erori[] = 'Telefonul trebuie să aibă 10 cifre și să înceapă cu 0.';
+}
+if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $erori[] = 'Adresa de e-mail nu este validă.';
+}
+if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $data) || $data < date('Y-m-d')) {
+    $erori[] = 'Alegeți o dată de azi încolo.';
+}
+if (!preg_match('/^[0-9]{2}:[0-9]{2}$/', $ora) || $ora < '07:30' || $ora > '19:30') {
+    $erori[] = 'Alegeți o oră între 07:30 și 19:30.';
+}
+if (!ctype_digit($persoane) || $persoane < 1 || $persoane > 10) {
+    $erori[] = 'Numărul de persoane trebuie să fie între 1 și 10.';
+}
+if (!in_array($zona, ['interior', 'terasa'])) {
+    $erori[] = 'Alegeți înăuntru sau pe terasă.';
+}
+if (!in_array($ocazie, ['', 'aniversare', 'afaceri'])) {
+    $erori[] = 'Ocazia aleasă nu există.';
+}
+if (mb_strlen($mesaj) > 500) {
+    $erori[] = 'Mesajul poate avea cel mult 500 de caractere.';
+}
+
+// 3. Date greșite: afișăm erorile și ne oprim
+if (count($erori) > 0) {
+    http_response_code(422);
+    $titlu = 'Rezervare | Boabe';
+    $pagina = 'rezervare.php';
+    require 'parti/antet.php';
+    ?>
+    <main>
+        <h1>Rezervarea nu a fost trimisă</h1>
+        <ul class="erori">
+<?php foreach ($erori as $eroare): ?>
+            <li><?= e($eroare) ?></li>
+<?php endforeach; ?>
+        </ul>
+        <p>Apăsați butonul <strong>Înapoi</strong> al browserului și corectați.</p>
+    </main>
+    <?php
+    require 'parti/subsol.php';
+    exit;
+}
+
+// 4. Datele sunt bune: adăugăm un rând la sfârșitul fișierului
+$rand = [date('Y-m-d H:i:s'), $data, $ora, $persoane, $zona, $nume, $telefon, $email, $ocazie, $mesaj, $newsletter];
+
+$fisier = fopen(FISIER_REZERVARI, 'a');
+fputcsv($fisier, $rand);
+fclose($fisier);
+
+// Lab 10: ținem minte numele vizitatorului 30 de zile, ca să-l salutăm
+setcookie('nume', $nume, time() + 30 * 24 * 3600);
+
+// 5. Trimitem browserul la pagina de mulțumire (Post/Redirect/Get)
+header('Location: multumim.php');
+exit;
+SFARSIT_FISIER
+cat > rezervare.php <<'SFARSIT_FISIER'
+<?php
+require 'parti/functii.php';
+$titlu = 'Rezervare | Boabe';
+$pagina = 'rezervare.php';
+require 'parti/antet.php';
+?>
+    <main>
+        <h1>Rezervați o masă</h1>
+        <p>Completați formularul și vă păstrăm masa 15 minute după ora aleasă.</p>
+
+        <form action="rezerva.php" method="post">
+            <p>
+                <label for="nume">Nume</label>
+                <input type="text" id="nume" name="nume" required>
+            </p>
+            <p>
+                <label for="telefon">Telefon</label>
+                <input type="tel" id="telefon" name="telefon" required
+                       pattern="0[0-9]{9}" title="10 cifre, începând cu 0, de exemplu 0722123456">
+            </p>
+            <p>
+                <label for="email">E-mail</label>
+                <input type="email" id="email" name="email">
+            </p>
+            <p>
+                <label for="data">Data</label>
+                <input type="date" id="data" name="data" required>
+            </p>
+            <p>
+                <label for="ora">Ora</label>
+                <input type="time" id="ora" name="ora" required min="07:30" max="19:30">
+            </p>
+            <p>
+                <label for="persoane">Număr de persoane</label>
+                <input type="number" id="persoane" name="persoane" required min="1" max="10">
+            </p>
+
+            <fieldset>
+                <legend>Unde doriți să stați?</legend>
+                <label><input type="radio" name="zona" value="interior" checked> Înăuntru</label>
+                <label><input type="radio" name="zona" value="terasa"> Pe terasă</label>
+            </fieldset>
+
+            <p>
+                <label for="ocazie">Ocazie</label>
+                <select id="ocazie" name="ocazie">
+                    <option value="">Nicio ocazie anume</option>
+                    <option value="aniversare">Aniversare</option>
+                    <option value="afaceri">Întâlnire de afaceri</option>
+                </select>
+            </p>
+            <p>
+                <label for="mesaj">Mesaj</label>
+                <textarea id="mesaj" name="mesaj" rows="4" maxlength="500"></textarea>
+            </p>
+            <p>
+                <label><input type="checkbox" name="newsletter" value="da"> Vreau să primesc oferta săptămânii pe e-mail</label>
+            </p>
+
+            <button type="submit">Trimite rezervarea</button>
+        </form>
+    </main>
+
+<?php require 'parti/subsol.php'; ?>
+SFARSIT_FISIER
+
+echo "    Pregatesc folderul cu date: $DATE"
+if [ -d "$DATE" ]; then
+    VECHI="$DATE-vechi-$(date +%H%M%S)"
+    mv "$DATE" "$VECHI"
+    echo "    Exista deja un folder cu date. L-am mutat in $VECHI"
+fi
+mkdir -p "$DATE"
+Zm9=$(date -d '-9 days' +%F)
+Zm8=$(date -d '-8 days' +%F)
+Zm7=$(date -d '-7 days' +%F)
+Zm6=$(date -d '-6 days' +%F)
+Zm5=$(date -d '-5 days' +%F)
+Zm4=$(date -d '-4 days' +%F)
+Zm3=$(date -d '-3 days' +%F)
+Zm2=$(date -d '-2 days' +%F)
+Zm1=$(date -d '-1 days' +%F)
+Zp0=$(date -d '+0 days' +%F)
+Zp1=$(date -d '+1 days' +%F)
+Zp2=$(date -d '+2 days' +%F)
+Zp3=$(date -d '+3 days' +%F)
+Zp4=$(date -d '+4 days' +%F)
+Zp5=$(date -d '+5 days' +%F)
+Zp6=$(date -d '+6 days' +%F)
+Zp7=$(date -d '+7 days' +%F)
+Zp8=$(date -d '+8 days' +%F)
+Zp9=$(date -d '+9 days' +%F)
+Zp10=$(date -d '+10 days' +%F)
+Zp11=$(date -d '+11 days' +%F)
+Zp12=$(date -d '+12 days' +%F)
+cat > "$DATE/rezervari.csv" <<SFARSIT_FISIER
+"$Zm9 10:52:00",$Zm6,18:00,5,interior,"Sorin Dinu",0757938347,sorin@example.com,,"Avem un cărucior pentru copil.",da
+"$Zm9 10:49:00",$Zm6,19:30,5,terasa,"Sorin Dinu",0778932879,,,"Avem un cărucior pentru copil.",nu
+"$Zm9 10:15:00",$Zm6,19:30,1,interior,"Ștefan Ilie",0709679290,,,,nu
+"$Zm8 10:45:00",$Zm5,18:30,2,terasa,"Horia Pavel",0784019161,,aniversare,,nu
+"$Zm7 10:55:00",$Zm4,18:00,4,terasa,"Gabriela Tudor",0707666193,,,,nu
+"$Zm6 10:25:00",$Zm3,09:30,2,interior,"Paul Ciobanu",0716630494,,,,nu
+"$Zm6 10:34:00",$Zm3,09:30,2,interior,"Bogdan Stoica",0731234567,bogdan@example.com,,,da
+"$Zm6 10:23:00",$Zm3,18:30,2,terasa,"Roxana Stan",0712310077,roxana@example.com,afaceri,"Întârziem poate 10 minute.",da
+"$Zm5 10:42:00",$Zm2,09:30,2,interior,"Laura Nistor",0739332836,,afaceri,"Venim cu un cățel mic.",nu
+"$Zm5 10:59:00",$Zm2,17:30,8,terasa,"Ștefan Ilie",0730955972,,aniversare,,nu
+"$Zm5 10:15:00",$Zm2,19:30,3,terasa,"Ștefan Ilie",0791023740,,,"Venim cu un cățel mic.",nu
+"$Zm4 10:27:00",$Zm1,17:30,2,terasa,"Vlad Șerban",0743646974,vlad@example.com,,,da
+"$Zm3 10:38:00",$Zp0,18:30,4,terasa,"Gabriela Tudor",0730146730,gabriela@example.com,,,da
+"$Zm2 10:27:00",$Zp1,09:00,2,interior,"Ana Popescu",0722123456,ana@example.com,,,da
+"$Zm2 10:36:00",$Zp1,12:30,4,terasa,"Mihai Ionescu",0733111222,,afaceri,"O masă lângă priză, vă rog.",nu
+"$Zm2 10:32:00",$Zp1,16:00,2,terasa,"Simona Ene",0711785025,simona@example.com,aniversare,"Venim cu un cățel mic.",nu
+"$Zm2 10:37:00",$Zp1,18:00,6,interior,"Ioana Rădulescu",0744555666,ioana@example.com,aniversare,"Aducem noi tortul.",da
+"$Zm2 10:28:00",$Zp1,19:00,1,interior,"Mara Neagu",0789290075,,,,nu
+"$Zm1 10:25:00",$Zp2,10:15,1,interior,"Radu Marin",0755000111,,,,nu
+"$Zm1 10:50:00",$Zp2,17:00,3,terasa,"<script>document.querySelector('h1').textContent='Titlu modificat'</script>",0766222333,,,,nu
+"$Zm1 10:17:00",$Zp2,19:00,3,terasa,"Cătălin Preda",0709669091,catalin@example.com,,"Venim cu un cățel mic.",nu
+"$Zm1 10:55:00",$Zp3,08:00,2,interior,"Elena Dumitru",0777888999,elena@example.com,,"Cu lapte vegetal, dacă se poate.",da
+"$Zm1 10:51:00",$Zp3,13:00,5,terasa,"Andreea Constantin",0754293825,,aniversare,,nu
+"$Zm1 10:23:00",$Zp3,18:30,1,terasa,"Roxana Stan",0733639532,roxana@example.com,,,nu
+"$Zm1 10:49:00",$Zp3,19:30,2,interior,"Sorin Dinu",0781880491,sorin@example.com,,"Întârziem poate 10 minute.",nu
+"$Zm1 10:39:00",$Zp4,17:30,1,terasa,"Diana Florea",0704954902,diana@example.com,,"Avem un cărucior pentru copil.",da
+"$Zm1 10:12:00",$Zp4,18:00,5,terasa,"Dan Georgescu",0777436687,,afaceri,"O masă la geam, vă rog.",nu
+"$Zm1 10:55:00",$Zp5,17:30,5,interior,"Dan Georgescu",0771851337,dan@example.com,,,da
+"$Zm1 10:18:00",$Zp5,18:30,2,interior,"Vlad Șerban",0789263166,vlad@example.com,aniversare,,da
+"$Zm1 10:49:00",$Zp5,18:30,2,terasa,"Bogdan Stoica",0731234567,bogdan@example.com,,,da
+"$Zm1 10:59:00",$Zp6,19:00,3,terasa,"Marius Toma",0731133614,marius@example.com,,,da
+"$Zm1 10:24:00",$Zp6,19:00,5,terasa,"Roxana Stan",0747031602,roxana@example.com,,,nu
+"$Zm1 10:37:00",$Zp7,14:30,8,terasa,"Simona Ene",0788497368,simona@example.com,,"Venim cu un cățel mic.",da
+"$Zm1 10:45:00",$Zp7,14:30,3,interior,"Alexandra Iordache",0791712187,alexandra@example.com,aniversare,,da
+"$Zm1 10:18:00",$Zp7,19:00,3,interior,"Cristina Matei",0737884828,cristina@example.com,afaceri,"Avem un cărucior pentru copil.",nu
+"$Zm1 10:39:00",$Zp8,18:00,8,terasa,"Laura Nistor",0755397179,laura@example.com,afaceri,"Avem un cărucior pentru copil.",nu
+"$Zm1 10:23:00",$Zp8,18:30,1,terasa,"Roxana Stan",0778513690,,,,nu
+"$Zm1 10:14:00",$Zp9,11:00,3,interior,"Marius Toma",0795333123,marius@example.com,,"Venim cu un cățel mic.",da
+"$Zm1 10:23:00",$Zp9,13:00,4,interior,"Simona Ene",0736013955,simona@example.com,afaceri,,nu
+"$Zm1 10:54:00",$Zp9,17:30,8,interior,"Roxana Stan",0789283838,roxana@example.com,afaceri,,da
+"$Zm1 10:32:00",$Zp10,08:30,8,interior,"Simona Ene",0771156768,simona@example.com,,"O masă la geam, vă rog.",da
+"$Zm1 10:57:00",$Zp10,09:30,2,terasa,"Sorin Dinu",0755639218,,,"Venim cu un cățel mic.",nu
+"$Zm1 10:52:00",$Zp10,17:30,2,terasa,"Andreea Constantin",0708989723,andreea@example.com,,,nu
+"$Zm1 10:54:00",$Zp11,18:00,4,terasa,"Marius Toma",0747105903,marius@example.com,,,nu
+"$Zm1 10:47:00",$Zp11,19:30,2,interior,"Marius Toma",0744126258,,aniversare,"Venim cu un cățel mic.",nu
+"$Zm1 10:50:00",$Zp12,09:30,8,interior,"Andreea Constantin",0714445888,andreea@example.com,afaceri,,nu
+"$Zm1 10:13:00",$Zp12,19:30,2,terasa,"Cristina Matei",0768731690,cristina@example.com,,"Avem un cărucior pentru copil.",da
+SFARSIT_FISIER
+sudo chgrp -R www-data "$DATE"
+chmod 770 "$DATE"
+chmod 664 "$DATE/rezervari.csv"
+
+echo "==> 4/6 Pregatesc baza de date"
+if sudo mysql -N -e "SHOW DATABASES LIKE 'cafenea'" | grep -q cafenea; then
+    COPIE="$HOME/cafenea-vechi-$(date +%H%M%S).sql"
+    sudo mysqldump cafenea > "$COPIE"
+    sudo mysql -e "DROP DATABASE cafenea"
+    echo "    Exista deja baza cafenea. Am salvat-o in $COPIE si am sters-o"
+fi
+sudo cp "$DATE/rezervari.csv" /var/lib/mysql-files/rezervari.csv
+sudo mysql <<'SFARSIT_SQL'
+CREATE DATABASE cafenea;
+USE cafenea;
+
+CREATE TABLE produse (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nume VARCHAR(100) NOT NULL,
+    pret DECIMAL(6,2) NOT NULL,
+    pret_mare DECIMAL(6,2) NULL,
+    disponibil BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE rezervari (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    creata_la DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    data DATE NOT NULL,
+    ora TIME NOT NULL,
+    persoane TINYINT UNSIGNED NOT NULL,
+    zona ENUM('interior', 'terasa') NOT NULL,
+    nume VARCHAR(100) NOT NULL,
+    telefon CHAR(10) NOT NULL,
+    email VARCHAR(255) NULL,
+    ocazie ENUM('aniversare', 'afaceri') NULL,
+    mesaj VARCHAR(500) NULL,
+    newsletter BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+INSERT INTO produse (nume, pret, pret_mare) VALUES ('Espresso', 9, 12);
+
+INSERT INTO produse (nume, pret, pret_mare) VALUES
+    ('Cappuccino', 12, 15),
+    ('Latte', 13, 16),
+    ('Flat white', 14, NULL),
+    ('Cheesecake cu vișine', 18, NULL),
+    ('Brioșă cu afine', 11, NULL),
+    ('Tartă cu lămâie', 16, NULL),
+    ('Limonadă cu mentă', 14, NULL);
+
+INSERT INTO rezervari (data, ora, persoane, zona, nume, telefon, email, ocazie, mesaj, newsletter)
+VALUES ('2027-02-14', '19:00', 2, 'interior', 'Andrei Stan', '0721000111', 'andrei@example.com', 'aniversare', 'O masă la geam, vă rog.', TRUE);
+
+INSERT INTO rezervari (data, ora, persoane, zona, nume, telefon)
+VALUES ('2027-02-14', '12:30', 3, 'terasa', 'Maria Pop', '0745000222');
+
+LOAD DATA INFILE '/var/lib/mysql-files/rezervari.csv'
+INTO TABLE rezervari
+FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"'
+(creata_la, data, ora, persoane, zona, nume, telefon, @email, @ocazie, @mesaj, @newsletter)
+SET email = NULLIF(@email, ''),
+    ocazie = NULLIF(@ocazie, ''),
+    mesaj = NULLIF(@mesaj, ''),
+    newsletter = (@newsletter = 'da');
+
+-- Laboratorul 13
+UPDATE produse SET pret = 10 WHERE id = 1;
+UPDATE produse SET disponibil = FALSE WHERE id = 6;
+DELETE FROM rezervari WHERE nume = 'Radu Marin';
+
+CREATE TABLE categorii (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nume VARCHAR(50) NOT NULL UNIQUE
+);
+INSERT INTO categorii (nume) VALUES ('Cafea'), ('Deserturi'), ('Băuturi reci');
+
+ALTER TABLE produse ADD categorie_id INT NULL;
+ALTER TABLE produse ADD CONSTRAINT fk_produse_categorie
+    FOREIGN KEY (categorie_id) REFERENCES categorii (id) ON DELETE RESTRICT;
+
+UPDATE produse SET categorie_id = 1 WHERE id IN (1, 2, 3, 4);
+UPDATE produse SET categorie_id = 2 WHERE id IN (5, 6, 7);
+UPDATE produse SET categorie_id = 3 WHERE id = 8;
+INSERT INTO produse (nume, pret, categorie_id) VALUES ('Apă plată', 7, 3);
+
+-- Laboratorul 14
+CREATE INDEX idx_data ON rezervari (data);
+CREATE USER IF NOT EXISTS 'boabe_app'@'localhost' IDENTIFIED BY 'Cafea-Buna-2026';
+ALTER USER 'boabe_app'@'localhost' IDENTIFIED BY 'Cafea-Buna-2026';
+GRANT SELECT, INSERT, UPDATE, DELETE ON cafenea.* TO 'boabe_app'@'localhost';
+SFARSIT_SQL
+echo "    Baza cafenea e pregatita"
+sudo rm -f /var/lib/mysql-files/rezervari.csv
+
+echo "==> 5/6 Configurez Nginx sa serveasca $SITE"
+chmod o+x "$HOME"
+sudo tee /etc/nginx/sites-available/default > /dev/null <<EOF
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+
+    root $SITE;
+    index index.php index.html;
+
+    location / {
+        try_files \$uri \$uri/ =404;
+    }
+
+    location ~ \.php\$ {
+        include snippets/fastcgi-php.conf;
+        fastcgi_pass unix:/run/php/php$PHPV-fpm.sock;
+    }
+}
+EOF
+sudo nginx -t
+sudo service nginx restart > /dev/null
+
+echo "==> 6/6 Verific"
+COD=$(curl -s -o /dev/null -w "%{http_code}" http://localhost/)
+if [ "$COD" = "200" ] && sudo mysqladmin ping > /dev/null 2>&1; then
+    echo "Gata! Serverul raspunde cu $COD, iar MySQL ruleaza."
+    echo "Deschideti in browser: http://IP:PORT_SITE"
+    echo "Fisierele site-ului sunt in: $SITE"
+else
+    echo "Serverul a raspuns cu $COD in loc de 200 sau MySQL nu ruleaza. Chemati profesorul."
+    exit 1
+fi
