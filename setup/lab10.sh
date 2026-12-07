@@ -209,7 +209,7 @@ require 'parti/antet.php';
 SFARSIT_FISIER
 cat > rezerva.php <<'SFARSIT_FISIER'
 <?php
-// Primește formularul de rezervare: verifică datele, le salvează, trimite la pagina de mulțumire
+// Primeste formularul de rezervare: verifica datele, le salveaza, trimite la pagina de multumire
 require 'parti/functii.php';
 
 // Aici se ajunge doar prin trimiterea formularului
@@ -218,7 +218,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// 1. Citim datele. Dacă un câmp lipsește, ?? pune în loc un text gol.
+// 1. Citim datele. Daca un camp lipseste, ?? pune in loc un text gol.
 $nume     = trim($_POST['nume'] ?? '');
 $telefon  = trim($_POST['telefon'] ?? '');
 $email    = trim($_POST['email'] ?? '');
@@ -230,7 +230,7 @@ $ocazie   = $_POST['ocazie'] ?? '';
 $mesaj    = trim($_POST['mesaj'] ?? '');
 $newsletter = isset($_POST['newsletter']) ? 'da' : 'nu';
 
-// 2. Verificăm fiecare câmp, cu aceleași reguli ca în formular
+// 2. Verificam fiecare camp, cu aceleasi reguli ca in formular
 $erori = [];
 
 if ($nume === '' || mb_strlen($nume) > 100) {
@@ -261,7 +261,7 @@ if (mb_strlen($mesaj) > 500) {
     $erori[] = 'Mesajul poate avea cel mult 500 de caractere.';
 }
 
-// 3. Date greșite: afișăm erorile și ne oprim
+// 3. Date gresite: afisam erorile si ne oprim
 if (count($erori) > 0) {
     http_response_code(422);
     $titlu = 'Rezervare | Boabe';
@@ -282,14 +282,14 @@ if (count($erori) > 0) {
     exit;
 }
 
-// 4. Datele sunt bune: adăugăm un rând la sfârșitul fișierului
+// 4. Datele sunt bune: adaugam un rand la sfarsitul fisierului
 $rand = [date('Y-m-d H:i:s'), $data, $ora, $persoane, $zona, $nume, $telefon, $email, $ocazie, $mesaj, $newsletter];
 
 $fisier = fopen(FISIER_REZERVARI, 'a');
 fputcsv($fisier, $rand);
 fclose($fisier);
 
-// 5. Trimitem browserul la pagina de mulțumire (Post/Redirect/Get)
+// 5. Trimitem browserul la pagina de multumire (Post/Redirect/Get)
 header('Location: multumim.php');
 exit;
 SFARSIT_FISIER
@@ -567,7 +567,7 @@ textarea:user-invalid {
     border-color: #b00020;
 }
 
-/* Lab 8: deschis sau închis */
+/* Lab 8: deschis sau inchis */
 .stare {
     display: inline-block;
     padding: 4px 12px;
@@ -636,7 +636,7 @@ cat > imagini/terasa.svg <<'SFARSIT_FISIER'
 SFARSIT_FISIER
 cat > parti/antet.php <<'SFARSIT_FISIER'
 <?php
-// Începutul fiecărei pagini. Înainte de include, pagina stabilește $titlu și $pagina.
+// Inceputul fiecarei pagini. Inainte de include, pagina stabileste $titlu si $pagina.
 $linkuri = [
     'index.php' => 'Acasă',
     'meniu.php' => 'Meniu',
@@ -670,11 +670,11 @@ $linkuri = [
 SFARSIT_FISIER
 cat > parti/functii.php <<'SFARSIT_FISIER'
 <?php
-// Funcțiile folosite pe toate paginile site-ului
+// Functiile folosite pe toate paginile site-ului
 
 date_default_timezone_set('Europe/Bucharest');
 
-// Prețul afișat: 12 -> "12 lei"; fără preț -> "-"
+// Pretul afisat: 12 -> "12 lei"; fara pret -> "-"
 function pret($lei)
 {
     if ($lei === null) {
@@ -683,10 +683,10 @@ function pret($lei)
     return $lei . ' lei';
 }
 
-// Este cafeneaua deschisă acum?
+// Este cafeneaua deschisa acum?
 function esteDeschis()
 {
-    $zi = date('N');     // ziua săptămânii: 1 = luni ... 7 = duminică
+    $zi = date('N');     // ziua saptamanii: 1 = luni ... 7 = duminica
     $ora = date('H:i');  // ora, de exemplu 14:05
 
     if ($zi <= 5) {
@@ -695,13 +695,13 @@ function esteDeschis()
     return $ora >= '09:00' && $ora < '18:00';
 }
 
-// Lab 9: textul venit de la vizitator, făcut sigur pentru HTML
+// Lab 9: textul venit de la vizitator, facut sigur pentru HTML
 function e($text)
 {
     return htmlspecialchars($text);
 }
 
-// Lab 9: produsele al căror nume conține textul căutat
+// Lab 9: produsele al caror nume contine textul cautat
 function cauta($produse, $text)
 {
     $gasite = [];
@@ -713,7 +713,7 @@ function cauta($produse, $text)
     return $gasite;
 }
 
-// Lab 9: fișierul cu rezervări, în afara folderului site-ului
+// Lab 9: fisierul cu rezervari, in afara folderului site-ului
 const FISIER_REZERVARI = '/home/student/date/rezervari.csv';
 SFARSIT_FISIER
 cat > parti/subsol.php <<'SFARSIT_FISIER'

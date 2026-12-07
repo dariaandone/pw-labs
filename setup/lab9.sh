@@ -463,7 +463,7 @@ textarea:user-invalid {
     border-color: #b00020;
 }
 
-/* Lab 8: deschis sau închis */
+/* Lab 8: deschis sau inchis */
 .stare {
     display: inline-block;
     padding: 4px 12px;
@@ -525,7 +525,7 @@ cat > imagini/terasa.svg <<'SFARSIT_FISIER'
 SFARSIT_FISIER
 cat > parti/antet.php <<'SFARSIT_FISIER'
 <?php
-// Începutul fiecărei pagini. Înainte de include, pagina stabilește $titlu și $pagina.
+// Inceputul fiecarei pagini. Inainte de include, pagina stabileste $titlu si $pagina.
 $linkuri = [
     'index.php' => 'Acasă',
     'meniu.php' => 'Meniu',
@@ -559,11 +559,11 @@ $linkuri = [
 SFARSIT_FISIER
 cat > parti/functii.php <<'SFARSIT_FISIER'
 <?php
-// Funcțiile folosite pe toate paginile site-ului
+// Functiile folosite pe toate paginile site-ului
 
 date_default_timezone_set('Europe/Bucharest');
 
-// Prețul afișat: 12 -> "12 lei"; fără preț -> "-"
+// Pretul afisat: 12 -> "12 lei"; fara pret -> "-"
 function pret($lei)
 {
     if ($lei === null) {
@@ -572,10 +572,10 @@ function pret($lei)
     return $lei . ' lei';
 }
 
-// Este cafeneaua deschisă acum?
+// Este cafeneaua deschisa acum?
 function esteDeschis()
 {
-    $zi = date('N');     // ziua săptămânii: 1 = luni ... 7 = duminică
+    $zi = date('N');     // ziua saptamanii: 1 = luni ... 7 = duminica
     $ora = date('H:i');  // ora, de exemplu 14:05
 
     if ($zi <= 5) {

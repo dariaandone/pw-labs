@@ -468,7 +468,7 @@ cat > rezervare.html <<'SFARSIT_FISIER'
         <h1>Rezervați o masă</h1>
         <p>Completați formularul și vă păstrăm masa 15 minute după ora aleasă.</p>
 
-        <!-- Aici scrieți formularul, în Lab 7.1 -->
+        <!-- Aici scrieti formularul, in Lab 7.1 -->
     </main>
 
     <footer>

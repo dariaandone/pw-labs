@@ -38,14 +38,14 @@ cd "$SITE"
 mkdir -p admin api css imagini js parti
 cat > admin/disponibil.php <<'SFARSIT_FISIER'
 <?php
-// Lab 22: schimbă disponibilitatea unui produs. Primește și trimite JSON.
+// Lab 22: schimba disponibilitatea unui produs. Primeste si trimite JSON.
 // Cerere: POST {"id": 3, "disponibil": false}
 require '../parti/functii.php';
 pornesteSesiunea();
 
 header('Content-Type: application/json; charset=utf-8');
 
-// Fără autentificare: 401 și un răspuns JSON, nu o redirecționare spre login.php
+// Fara autentificare: 401 si un raspuns JSON, nu o redirectionare spre login.php
 if (empty($_SESSION['utilizator_id'])) {
     http_response_code(401);
     echo json_encode(['eroare' => 'Nu sunteți autentificat.'], JSON_UNESCAPED_UNICODE);
@@ -72,7 +72,7 @@ if (!is_int($id) || !is_bool($disponibil)) {
 $cerere = db()->prepare('UPDATE produse SET disponibil = :disponibil WHERE id = :id');
 $cerere->execute(['disponibil' => $disponibil ? 1 : 0, 'id' => $id]);
 
-// rowCount() e 0 și dacă valoarea era deja aceeași, deci verificăm că produsul există
+// rowCount() e 0 si daca valoarea era deja aceeasi, deci verificam ca produsul exista
 $verificare = db()->prepare('SELECT disponibil FROM produse WHERE id = :id');
 $verificare->execute(['id' => $id]);
 $produs = $verificare->fetch();
@@ -108,7 +108,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $numeUtilizator = trim($_POST['utilizator'] ?? '');
     $parola = $_POST['parola'] ?? '';
 
-    // Lab 18: căutăm utilizatorul în baza de date
+    // Lab 18: cautam utilizatorul in baza de date
     $cerere = db()->prepare(
         'SELECT id, nume_utilizator, parola_hash FROM utilizatori WHERE nume_utilizator = :nume'
     );
@@ -159,7 +159,7 @@ require '../parti/doar-admin.php';
 
 $categorii = db()->query('SELECT id, nume FROM categorii ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
 
-// Ce produs modificăm: id-ul vine din adresă, produs-modifica.php?id=3
+// Ce produs modificam: id-ul vine din adresa, produs-modifica.php?id=3
 $id = $_GET['id'] ?? '';
 $produs = false;
 if (ctype_digit($id)) {
@@ -221,7 +221,7 @@ cat > admin/produs-nou.php <<'SFARSIT_FISIER'
 require '../parti/functii.php';
 require '../parti/doar-admin.php';
 
-// Categoriile, ca listă id => nume: [1 => 'Cafea', 2 => 'Deserturi', ...]
+// Categoriile, ca lista id => nume: [1 => 'Cafea', 2 => 'Deserturi', ...]
 $categorii = db()->query('SELECT id, nume FROM categorii ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
 
 // Formularul gol, la prima deschidere
@@ -270,7 +270,7 @@ cat > admin/produs-sterge.php <<'SFARSIT_FISIER'
 require '../parti/functii.php';
 require '../parti/doar-admin.php';
 
-// Lab 17: ștergerea se face doar cu POST
+// Lab 17: stergerea se face doar cu POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
     exit('Folosiți butonul Șterge din lista de produse.');
@@ -296,7 +296,7 @@ cat > admin/produse.php <<'SFARSIT_FISIER'
 require '../parti/functii.php';
 require '../parti/doar-admin.php';
 
-// Lab 17: toate produsele, și cele indisponibile, și cele fără categorie
+// Lab 17: toate produsele, si cele indisponibile, si cele fara categorie
 $produse = db()->query(
     'SELECT p.id, p.nume, p.pret, p.pret_mare, p.disponibil, c.nume AS categorie
      FROM produse p
@@ -366,13 +366,13 @@ cat > admin/rezervari.php <<'SFARSIT_FISIER'
 require '../parti/functii.php';
 require '../parti/doar-admin.php';
 
-// Lab 16: ziua aleasă în filtru; fără filtru sau cu o valoare greșită, ziua de azi
+// Lab 16: ziua aleasa in filtru; fara filtru sau cu o valoare gresita, ziua de azi
 $zi = $_GET['zi'] ?? '';
 if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $zi)) {
     $zi = date('Y-m-d');
 }
 
-// Lab 16: instrucțiune pregătită. Valoarea pleacă separat de textul comenzii.
+// Lab 16: instructiune pregatita. Valoarea pleaca separat de textul comenzii.
 $cerere = db()->prepare(
     'SELECT data, ora, persoane, zona, nume, telefon, mesaj
      FROM rezervari
@@ -437,11 +437,11 @@ require '../parti/antet.php';
 SFARSIT_FISIER
 cat > api/ocupare.php <<'SFARSIT_FISIER'
 <?php
-// Lab 22: câte locuri sunt ocupate și câte libere într-o zi, ca JSON.
+// Lab 22: cate locuri sunt ocupate si cate libere intr-o zi, ca JSON.
 // Folosire: /api/ocupare.php?zi=2026-12-24
 require '../parti/functii.php';
 
-// Câte persoane încap în fiecare zonă
+// Cate persoane incap in fiecare zona
 const LOCURI = ['interior' => 30, 'terasa' => 20];
 
 header('Content-Type: application/json; charset=utf-8');
@@ -708,7 +708,7 @@ textarea:user-invalid {
     border-color: #b00020;
 }
 
-/* Lab 8: deschis sau închis */
+/* Lab 8: deschis sau inchis */
 .stare {
     display: inline-block;
     padding: 4px 12px;
@@ -790,7 +790,7 @@ form.sterge {
     }
 }
 
-/* Lab 20: validarea în timp ce scrieți */
+/* Lab 20: validarea in timp ce scrieti */
 .eroare-camp:empty {
     display: none;
 }
@@ -822,7 +822,7 @@ td button {
     border-radius: 8px;
 }
 
-/* Lab 21: confirmarea ștergerii */
+/* Lab 21: confirmarea stergerii */
 dialog {
     max-width: 420px;
     padding: 24px;
@@ -839,7 +839,7 @@ button.secundar {
     color: #3b2a20;
 }
 
-/* Lab 21: tema închisă */
+/* Lab 21: tema inchisa */
 .tema-inchisa body {
     color: #efe3d6;
     background-color: #1f1712;
@@ -964,14 +964,14 @@ if (esteDeschis()) {
 SFARSIT_FISIER
 cat > js/site.js <<'SFARSIT_FISIER'
 // JavaScript-ul site-ului Boabe
-// Fiecare bucată verifică întâi dacă elementele ei există pe pagina curentă.
+// Fiecare bucata verifica intai daca elementele ei exista pe pagina curenta.
 
 console.log('site.js a pornit');
 
-// Lab 19: ziua de azi, evidențiată în programul de pe pagina de contact
+// Lab 19: ziua de azi, evidentiata in programul de pe pagina de contact
 const programul = document.querySelectorAll('#program li');
 if (programul.length === 2) {
-    const zi = new Date().getDay(); // 0 = duminică, 1 = luni, ..., 6 = sâmbătă
+    const zi = new Date().getDay(); // 0 = duminica, 1 = luni, ..., 6 = sambata
     const esteWeekend = zi === 0 || zi === 6;
     if (esteWeekend) {
         programul[1].classList.add('azi');
@@ -980,7 +980,7 @@ if (programul.length === 2) {
     }
 }
 
-// Lab 19: „Citește mai mult” pe pagina principală
+// Lab 19: „Citeste mai mult” pe pagina principala
 const butonDespre = document.querySelector('#buton-despre');
 const despreMaiMult = document.querySelector('#despre-mai-mult');
 if (butonDespre && despreMaiMult) {
@@ -1019,7 +1019,7 @@ if (campMesaj && contorMesaj) {
     actualizeazaContor();
 }
 
-// Lab 20: afișează sau șterge mesajul de eroare de lângă un câmp
+// Lab 20: afiseaza sau sterge mesajul de eroare de langa un camp
 function arataEroare(camp, text) {
     const loc = document.querySelector('#eroare-' + camp.id);
     if (loc) {
@@ -1028,16 +1028,16 @@ function arataEroare(camp, text) {
     camp.setAttribute('aria-invalid', text !== '' ? 'true' : 'false');
 }
 
-// Lab 20: verifică un formular după un set de reguli, câmp cu câmp.
+// Lab 20: verifica un formular dupa un set de reguli, camp cu camp.
 // reguli = { idCamp: function (valoare) { return 'mesajul de eroare' sau ''; } }
 function activeazaValidarea(formular, reguli) {
-    // Mesajele noastre le înlocuiesc pe cele ale browserului
+    // Mesajele noastre le inlocuiesc pe cele ale browserului
     formular.noValidate = true;
 
     for (const id in reguli) {
         const camp = formular.querySelector('#' + id);
 
-        // După ce vizitatorul a părăsit câmpul o dată, verificăm la fiecare tastă
+        // Dupa ce vizitatorul a parasit campul o data, verificam la fiecare tasta
         camp.addEventListener('blur', function () {
             camp.dataset.atins = 'da';
             arataEroare(camp, reguli[id](camp.value));
@@ -1067,7 +1067,7 @@ function activeazaValidarea(formular, reguli) {
     });
 }
 
-// Lab 20: data de azi, după calendarul vizitatorului, în formatul 2026-12-07
+// Lab 20: data de azi, dupa calendarul vizitatorului, in formatul 2026-12-07
 function dataDeAzi() {
     const acum = new Date();
     const luna = String(acum.getMonth() + 1).padStart(2, '0');
@@ -1075,7 +1075,7 @@ function dataDeAzi() {
     return `${acum.getFullYear()}-${luna}-${zi}`;
 }
 
-// Lab 20: regulile formularului de rezervare, aceleași ca în rezerva.php
+// Lab 20: regulile formularului de rezervare, aceleasi ca in rezerva.php
 const formularRezervare = document.querySelector('#formular-rezervare');
 if (formularRezervare) {
     activeazaValidarea(formularRezervare, {
@@ -1116,7 +1116,7 @@ if (formularRezervare) {
     });
 }
 
-// Lab 20: regulile formularului de produs din panou, aceleași ca în verificaProdus()
+// Lab 20: regulile formularului de produs din panou, aceleasi ca in verificaProdus()
 const formularProdus = document.querySelector('#formular-produs');
 if (formularProdus) {
     const regulaPret = /^[0-9]{1,4}([.,][0-9]{1,2})?$/;
@@ -1143,7 +1143,7 @@ if (formularProdus) {
     });
 }
 
-// Lab 21: prețul afișat, ca funcția pret() din PHP: 12 -> "12 lei", 12.5 -> "12,50 lei"
+// Lab 21: pretul afisat, ca functia pret() din PHP: 12 -> "12 lei", 12.5 -> "12,50 lei"
 function formateazaPret(lei) {
     return lei.toFixed(2).replace('.', ',').replace(',00', '') + ' lei';
 }
@@ -1155,7 +1155,7 @@ if (sectiuneComanda) {
     const totalComanda = document.querySelector('#total-comanda');
     let total = 0;
 
-    // O coloană nouă în fiecare tabel, cu un buton pe fiecare rând
+    // O coloana noua in fiecare tabel, cu un buton pe fiecare rand
     document.querySelectorAll('main thead tr').forEach(function (rand) {
         const cap = document.createElement('th');
         cap.textContent = 'Comandă';
@@ -1191,7 +1191,7 @@ if (sectiuneComanda) {
     });
 }
 
-// Lab 21: confirmarea ștergerii unui produs, cu un mesaj în pagină
+// Lab 21: confirmarea stergerii unui produs, cu un mesaj in pagina
 const dialogStergere = document.querySelector('#confirmare-stergere');
 if (dialogStergere) {
     let formularDeTrimis = null;
@@ -1215,7 +1215,7 @@ if (dialogStergere) {
     });
 }
 
-// Lab 21: tema închisă, ținută minte de browser între vizite
+// Lab 21: tema inchisa, tinuta minte de browser intre vizite
 const butonTema = document.querySelector('#buton-tema');
 if (butonTema) {
     function aplicaTema(inchisa) {
@@ -1228,7 +1228,7 @@ if (butonTema) {
     try {
         temaSalvata = localStorage.getItem('tema');
     } catch (eroare) {
-        // Unele browsere, de exemplu în anumite ferestre private, nu dau voie
+        // Unele browsere, de exemplu in anumite ferestre private, nu dau voie
     }
     aplicaTema(temaSalvata === 'inchisa');
     butonTema.hidden = false;
@@ -1239,17 +1239,17 @@ if (butonTema) {
         try {
             localStorage.setItem('tema', inchisa ? 'inchisa' : 'deschisa');
         } catch (eroare) {
-            // Tema se schimbă, doar că nu va fi ținută minte
+            // Tema se schimba, doar ca nu va fi tinuta minte
         }
     });
 }
 
-// Lab 21: textul fără diacritice și cu litere mici: „Brioșă” -> „briosa”
+// Lab 21: textul fara diacritice si cu litere mici: „Briosa” -> „briosa”
 function simplifica(text) {
     return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-// Lab 21: căutarea din meniu filtrează rândurile în timp ce scrieți
+// Lab 21: cautarea din meniu filtreaza randurile in timp ce scrieti
 const campCautare = document.querySelector('#q');
 const niciunRezultat = document.querySelector('#niciun-rezultat');
 if (campCautare && niciunRezultat) {
@@ -1274,7 +1274,7 @@ if (campCautare && niciunRezultat) {
     });
 }
 
-// Lab 22: locurile libere din ziua aleasă, cerute serverului fără reîncărcarea paginii
+// Lab 22: locurile libere din ziua aleasa, cerute serverului fara reincarcarea paginii
 const campData = document.querySelector('#data');
 const locuriLibere = document.querySelector('#locuri-libere');
 if (campData && locuriLibere) {
@@ -1302,7 +1302,7 @@ if (campData && locuriLibere) {
     campData.addEventListener('change', arataLocurileLibere);
 }
 
-// Lab 22: disponibilitatea unui produs, schimbată din panou fără reîncărcare
+// Lab 22: disponibilitatea unui produs, schimbata din panou fara reincarcare
 document.querySelectorAll('td.disponibil').forEach(function (celula) {
     const caseta = document.createElement('input');
     caseta.type = 'checkbox';
@@ -1324,7 +1324,7 @@ document.querySelectorAll('td.disponibil').forEach(function (celula) {
             }
             caseta.checked = date.disponibil;
         } catch (eroare) {
-            // Modificarea nu a ajuns în baza de date: caseta revine cum era
+            // Modificarea nu a ajuns in baza de date: caseta revine cum era
             caseta.checked = !caseta.checked;
             alertaPanou('Nu s-a putut salva: ' + eroare.message);
         } finally {
@@ -1333,7 +1333,7 @@ document.querySelectorAll('td.disponibil').forEach(function (celula) {
     });
 });
 
-// Lab 22: un mesaj de eroare în panou, deasupra tabelului
+// Lab 22: un mesaj de eroare in panou, deasupra tabelului
 function alertaPanou(text) {
     let mesaj = document.querySelector('#mesaj-panou');
     if (!mesaj) {
@@ -1350,11 +1350,11 @@ cat > meniu.php <<'SFARSIT_FISIER'
 <?php
 require 'parti/functii.php';
 
-// Lab 16: căutarea după nume și filtrul pe categorie, din adresă
+// Lab 16: cautarea dupa nume si filtrul pe categorie, din adresa
 $q = trim($_GET['q'] ?? '');
 $categorieAleasa = $_GET['categorie'] ?? '';
 
-// Condițiile și valorile lor se adaugă doar dacă vizitatorul a cerut ceva
+// Conditiile si valorile lor se adauga doar daca vizitatorul a cerut ceva
 $conditii = ['p.disponibil = TRUE'];
 $valori = [];
 if ($q !== '') {
@@ -1379,7 +1379,7 @@ $produse = $cerere->fetchAll();
 // Toate categoriile, pentru lista din formular
 $toateCategoriile = db()->query('SELECT id, nume FROM categorii ORDER BY id')->fetchAll();
 
-// Grupăm produsele pe categorii: ['Cafea' => [...], 'Deserturi' => [...]]
+// Grupam produsele pe categorii: ['Cafea' => [...], 'Deserturi' => [...]]
 $categorii = [];
 foreach ($produse as $produs) {
     $categorii[$produs['categorie']][] = $produs;
@@ -1466,7 +1466,7 @@ require 'parti/antet.php';
 SFARSIT_FISIER
 cat > parti/antet.php <<'SFARSIT_FISIER'
 <?php
-// Începutul fiecărei pagini. Înainte de include, pagina stabilește $titlu și $pagina.
+// Inceputul fiecarei pagini. Inainte de include, pagina stabileste $titlu si $pagina.
 $linkuri = [
     'index.php' => 'Acasă',
     'meniu.php' => 'Meniu',
@@ -1502,18 +1502,18 @@ $linkuri = [
 SFARSIT_FISIER
 cat > parti/config.php <<'SFARSIT_FISIER'
 <?php
-// Lab 15: conectarea la MySQL, cu utilizatorul aplicației din Lab 14.3
+// Lab 15: conectarea la MySQL, cu utilizatorul aplicatiei din Lab 14.3
 const DB_NUME = 'cafenea';
 const DB_UTILIZATOR = 'boabe_app';
 const DB_PAROLA = 'Cafea-Buna-2026';
 SFARSIT_FISIER
 cat > parti/doar-admin.php <<'SFARSIT_FISIER'
 <?php
-// Se include la începutul fiecărei pagini de administrare.
+// Se include la inceputul fiecarei pagini de administrare.
 // Cine nu s-a autentificat e trimis la login.php.
 pornesteSesiunea();
 
-// Lab 18: în sesiune stă id-ul utilizatorului autentificat
+// Lab 18: in sesiune sta id-ul utilizatorului autentificat
 if (empty($_SESSION['utilizator_id'])) {
     header('Location: login.php');
     exit;
@@ -1521,8 +1521,8 @@ if (empty($_SESSION['utilizator_id'])) {
 SFARSIT_FISIER
 cat > parti/formular-produs.php <<'SFARSIT_FISIER'
 <?php
-// Lab 17: formularul unui produs, folosit la adăugare și la modificare.
-// Pagina care îl include stabilește $produs, $erori, $categorii și $textButon.
+// Lab 17: formularul unui produs, folosit la adaugare si la modificare.
+// Pagina care il include stabileste $produs, $erori, $categorii si $textButon.
 ?>
 <?php if (count($erori) > 0): ?>
         <p class="erori">Produsul nu a fost salvat. Corectați câmpurile marcate.</p>
@@ -1571,11 +1571,11 @@ cat > parti/formular-produs.php <<'SFARSIT_FISIER'
 SFARSIT_FISIER
 cat > parti/functii.php <<'SFARSIT_FISIER'
 <?php
-// Funcțiile folosite pe toate paginile site-ului
+// Functiile folosite pe toate paginile site-ului
 
 date_default_timezone_set('Europe/Bucharest');
 
-// Prețul afișat: 12 -> "12 lei"; fără preț -> "-"
+// Pretul afisat: 12 -> "12 lei"; fara pret -> "-"
 // Lab 15: din MySQL vine textul "12.00" -> "12 lei"; "12.50" -> "12,50 lei"
 function pret($lei)
 {
@@ -1586,10 +1586,10 @@ function pret($lei)
     return str_replace(',00', '', $text) . ' lei';
 }
 
-// Este cafeneaua deschisă acum?
+// Este cafeneaua deschisa acum?
 function esteDeschis()
 {
-    $zi = date('N');     // ziua săptămânii: 1 = luni ... 7 = duminică
+    $zi = date('N');     // ziua saptamanii: 1 = luni ... 7 = duminica
     $ora = date('H:i');  // ora, de exemplu 14:05
 
     if ($zi <= 5) {
@@ -1598,13 +1598,13 @@ function esteDeschis()
     return $ora >= '09:00' && $ora < '18:00';
 }
 
-// Lab 9: textul venit de la vizitator, făcut sigur pentru HTML
+// Lab 9: textul venit de la vizitator, facut sigur pentru HTML
 function e($text)
 {
     return htmlspecialchars($text);
 }
 
-// Lab 9: produsele al căror nume conține textul căutat
+// Lab 9: produsele al caror nume contine textul cautat
 function cauta($produse, $text)
 {
     $gasite = [];
@@ -1616,17 +1616,17 @@ function cauta($produse, $text)
     return $gasite;
 }
 
-// Lab 9: fișierul cu rezervări, în afara folderului site-ului
+// Lab 9: fisierul cu rezervari, in afara folderului site-ului
 const FISIER_REZERVARI = '/home/student/date/rezervari.csv';
 
-// Lab 10: pornește sesiunea, cu un cookie pe care JavaScript nu îl poate citi
+// Lab 10: porneste sesiunea, cu un cookie pe care JavaScript nu il poate citi
 function pornesteSesiunea()
 {
     session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
     session_start();
 }
 
-// Lab 15: conexiunea la baza de date, creată o singură dată pe pagină
+// Lab 15: conexiunea la baza de date, creata o singura data pe pagina
 function db()
 {
     static $pdo = null;
@@ -1643,18 +1643,18 @@ function db()
                 ]
             );
         } catch (PDOException $eroare) {
-            // Detaliile merg în jurnal, vizitatorul primește un mesaj scurt
+            // Detaliile merg in jurnal, vizitatorul primeste un mesaj scurt
             error_log('Conectarea la MySQL a eșuat: ' . $eroare->getMessage());
             http_response_code(503);
             exit('Site-ul nu este disponibil acum. Reveniți în câteva minute.');
         }
-        // Lab 16: MySQL folosește același fus orar ca PHP: +02:00 iarna, +03:00 vara
+        // Lab 16: MySQL foloseste acelasi fus orar ca PHP: +02:00 iarna, +03:00 vara
         $pdo->exec("SET time_zone = '" . date('P') . "'");
     }
     return $pdo;
 }
 
-// Lab 17: un mesaj afișat o singură dată, pe pagina la care ajungeți după o redirecționare
+// Lab 17: un mesaj afisat o singura data, pe pagina la care ajungeti dupa o redirectionare
 function seteazaMesaj($text)
 {
     $_SESSION['mesaj'] = $text;
@@ -1667,8 +1667,8 @@ function preiaMesaj()
     return $text;
 }
 
-// Lab 17: verifică datele unui produs trimise din formular.
-// Întoarce valorile curățate și erorile, câte una pentru fiecare câmp greșit.
+// Lab 17: verifica datele unui produs trimise din formular.
+// Intoarce valorile curatate si erorile, cate una pentru fiecare camp gresit.
 function verificaProdus($date, $categorii)
 {
     $produs = [
@@ -1721,7 +1721,7 @@ cat > produs.php <<'SFARSIT_FISIER'
 <?php
 require 'parti/functii.php';
 
-// Lab 16: un singur produs, după id-ul din adresă: produs.php?id=3
+// Lab 16: un singur produs, dupa id-ul din adresa: produs.php?id=3
 $id = $_GET['id'] ?? '';
 
 $produs = false;
@@ -1736,7 +1736,7 @@ if (ctype_digit($id)) {
     $produs = $cerere->fetch();
 }
 
-// Niciun produs cu acest id: pagina nu există
+// Niciun produs cu acest id: pagina nu exista
 if ($produs === false) {
     http_response_code(404);
     $titlu = 'Produs inexistent | Boabe';
@@ -1782,7 +1782,7 @@ require 'parti/antet.php';
 SFARSIT_FISIER
 cat > rezerva.php <<'SFARSIT_FISIER'
 <?php
-// Primește formularul de rezervare: verifică datele, le salvează, trimite la pagina de mulțumire
+// Primeste formularul de rezervare: verifica datele, le salveaza, trimite la pagina de multumire
 require 'parti/functii.php';
 
 // Aici se ajunge doar prin trimiterea formularului
@@ -1791,7 +1791,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// 1. Citim datele. Dacă un câmp lipsește, ?? pune în loc un text gol.
+// 1. Citim datele. Daca un camp lipseste, ?? pune in loc un text gol.
 $nume     = trim($_POST['nume'] ?? '');
 $telefon  = trim($_POST['telefon'] ?? '');
 $email    = trim($_POST['email'] ?? '');
@@ -1803,7 +1803,7 @@ $ocazie   = $_POST['ocazie'] ?? '';
 $mesaj    = trim($_POST['mesaj'] ?? '');
 $newsletter = isset($_POST['newsletter']) ? 'da' : 'nu';
 
-// 2. Verificăm fiecare câmp, cu aceleași reguli ca în formular
+// 2. Verificam fiecare camp, cu aceleasi reguli ca in formular
 $erori = [];
 
 if ($nume === '' || mb_strlen($nume) > 100) {
@@ -1834,7 +1834,7 @@ if (mb_strlen($mesaj) > 500) {
     $erori[] = 'Mesajul poate avea cel mult 500 de caractere.';
 }
 
-// 3. Date greșite: afișăm erorile și ne oprim
+// 3. Date gresite: afisam erorile si ne oprim
 if (count($erori) > 0) {
     http_response_code(422);
     $titlu = 'Rezervare | Boabe';
@@ -1855,7 +1855,7 @@ if (count($erori) > 0) {
     exit;
 }
 
-// 4. Datele sunt bune: le salvăm în baza de date (Lab 16)
+// 4. Datele sunt bune: le salvam in baza de date (Lab 16)
 $cerere = db()->prepare(
     'INSERT INTO rezervari (data, ora, persoane, zona, nume, telefon, email, ocazie, mesaj, newsletter)
      VALUES (:data, :ora, :persoane, :zona, :nume, :telefon, :email, :ocazie, :mesaj, :newsletter)'
@@ -1873,10 +1873,10 @@ $cerere->execute([
     'newsletter' => $newsletter === 'da' ? 1 : 0,
 ]);
 
-// Lab 10: ținem minte numele vizitatorului 30 de zile, ca să-l salutăm
+// Lab 10: tinem minte numele vizitatorului 30 de zile, ca sa-l salutam
 setcookie('nume', $nume, time() + 30 * 24 * 3600);
 
-// 5. Trimitem browserul la pagina de mulțumire (Post/Redirect/Get)
+// 5. Trimitem browserul la pagina de multumire (Post/Redirect/Get)
 header('Location: multumim.php');
 exit;
 SFARSIT_FISIER

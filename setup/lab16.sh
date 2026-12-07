@@ -92,7 +92,7 @@ cat > admin/rezervari.php <<'SFARSIT_FISIER'
 require '../parti/functii.php';
 require '../parti/doar-admin.php';
 
-// Lab 15: rezervările de azi încolo, citite din baza de date
+// Lab 15: rezervarile de azi incolo, citite din baza de date
 $rezervari = db()->query(
     'SELECT data, ora, persoane, zona, nume, telefon, mesaj
      FROM rezervari
@@ -100,7 +100,7 @@ $rezervari = db()->query(
      ORDER BY data, ora'
 )->fetchAll();
 
-// Totalul îl calculează tot MySQL
+// Totalul il calculeaza tot MySQL
 $total = db()->query(
     'SELECT COUNT(*) AS rezervari, SUM(persoane) AS persoane
      FROM rezervari
@@ -385,7 +385,7 @@ textarea:user-invalid {
     border-color: #b00020;
 }
 
-/* Lab 8: deschis sau închis */
+/* Lab 8: deschis sau inchis */
 .stare {
     display: inline-block;
     padding: 4px 12px;
@@ -522,7 +522,7 @@ $produse = db()->query(
      ORDER BY c.id, p.nume'
 )->fetchAll();
 
-// Grupăm produsele pe categorii: ['Cafea' => [...], 'Deserturi' => [...]]
+// Grupam produsele pe categorii: ['Cafea' => [...], 'Deserturi' => [...]]
 $categorii = [];
 foreach ($produse as $produs) {
     $categorii[$produs['categorie']][] = $produs;
@@ -579,7 +579,7 @@ require 'parti/antet.php';
 SFARSIT_FISIER
 cat > parti/antet.php <<'SFARSIT_FISIER'
 <?php
-// Începutul fiecărei pagini. Înainte de include, pagina stabilește $titlu și $pagina.
+// Inceputul fiecarei pagini. Inainte de include, pagina stabileste $titlu si $pagina.
 $linkuri = [
     'index.php' => 'Acasă',
     'meniu.php' => 'Meniu',
@@ -614,17 +614,17 @@ SFARSIT_FISIER
 cat > parti/config.php <<'SFARSIT_FISIER'
 <?php
 // Hash-ul parolei de administrator, generat cu password_hash().
-// Ghilimele simple: în ghilimele duble, PHP ar încerca să înlocuiască $2y, $10... ca variabile.
+// Ghilimele simple: in ghilimele duble, PHP ar incerca sa inlocuiasca $2y, $10... ca variabile.
 const PAROLA_ADMIN = '$2y$10$VkeaqBFfabjYYhkCngtzPOGbjwzNeg8M9UnBhSYxlqINR5qPGafIm';
 
-// Lab 15: conectarea la MySQL, cu utilizatorul aplicației din Lab 14.3
+// Lab 15: conectarea la MySQL, cu utilizatorul aplicatiei din Lab 14.3
 const DB_NUME = 'cafenea';
 const DB_UTILIZATOR = 'boabe_app';
 const DB_PAROLA = 'Cafea-Buna-2026';
 SFARSIT_FISIER
 cat > parti/doar-admin.php <<'SFARSIT_FISIER'
 <?php
-// Se include la începutul fiecărei pagini de administrare.
+// Se include la inceputul fiecarei pagini de administrare.
 // Cine nu s-a autentificat e trimis la login.php.
 pornesteSesiunea();
 
@@ -635,11 +635,11 @@ if (empty($_SESSION['admin'])) {
 SFARSIT_FISIER
 cat > parti/functii.php <<'SFARSIT_FISIER'
 <?php
-// Funcțiile folosite pe toate paginile site-ului
+// Functiile folosite pe toate paginile site-ului
 
 date_default_timezone_set('Europe/Bucharest');
 
-// Prețul afișat: 12 -> "12 lei"; fără preț -> "-"
+// Pretul afisat: 12 -> "12 lei"; fara pret -> "-"
 // Lab 15: din MySQL vine textul "12.00" -> "12 lei"; "12.50" -> "12,50 lei"
 function pret($lei)
 {
@@ -650,10 +650,10 @@ function pret($lei)
     return str_replace(',00', '', $text) . ' lei';
 }
 
-// Este cafeneaua deschisă acum?
+// Este cafeneaua deschisa acum?
 function esteDeschis()
 {
-    $zi = date('N');     // ziua săptămânii: 1 = luni ... 7 = duminică
+    $zi = date('N');     // ziua saptamanii: 1 = luni ... 7 = duminica
     $ora = date('H:i');  // ora, de exemplu 14:05
 
     if ($zi <= 5) {
@@ -662,13 +662,13 @@ function esteDeschis()
     return $ora >= '09:00' && $ora < '18:00';
 }
 
-// Lab 9: textul venit de la vizitator, făcut sigur pentru HTML
+// Lab 9: textul venit de la vizitator, facut sigur pentru HTML
 function e($text)
 {
     return htmlspecialchars($text);
 }
 
-// Lab 9: produsele al căror nume conține textul căutat
+// Lab 9: produsele al caror nume contine textul cautat
 function cauta($produse, $text)
 {
     $gasite = [];
@@ -680,17 +680,17 @@ function cauta($produse, $text)
     return $gasite;
 }
 
-// Lab 9: fișierul cu rezervări, în afara folderului site-ului
+// Lab 9: fisierul cu rezervari, in afara folderului site-ului
 const FISIER_REZERVARI = '/home/student/date/rezervari.csv';
 
-// Lab 10: pornește sesiunea, cu un cookie pe care JavaScript nu îl poate citi
+// Lab 10: porneste sesiunea, cu un cookie pe care JavaScript nu il poate citi
 function pornesteSesiunea()
 {
     session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
     session_start();
 }
 
-// Lab 15: conexiunea la baza de date, creată o singură dată pe pagină
+// Lab 15: conexiunea la baza de date, creata o singura data pe pagina
 function db()
 {
     static $pdo = null;
@@ -707,7 +707,7 @@ function db()
                 ]
             );
         } catch (PDOException $eroare) {
-            // Detaliile merg în jurnal, vizitatorul primește un mesaj scurt
+            // Detaliile merg in jurnal, vizitatorul primeste un mesaj scurt
             error_log('Conectarea la MySQL a eșuat: ' . $eroare->getMessage());
             http_response_code(503);
             exit('Site-ul nu este disponibil acum. Reveniți în câteva minute.');
@@ -726,7 +726,7 @@ cat > parti/subsol.php <<'SFARSIT_FISIER'
 SFARSIT_FISIER
 cat > rezerva.php <<'SFARSIT_FISIER'
 <?php
-// Primește formularul de rezervare: verifică datele, le salvează, trimite la pagina de mulțumire
+// Primeste formularul de rezervare: verifica datele, le salveaza, trimite la pagina de multumire
 require 'parti/functii.php';
 
 // Aici se ajunge doar prin trimiterea formularului
@@ -735,7 +735,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-// 1. Citim datele. Dacă un câmp lipsește, ?? pune în loc un text gol.
+// 1. Citim datele. Daca un camp lipseste, ?? pune in loc un text gol.
 $nume     = trim($_POST['nume'] ?? '');
 $telefon  = trim($_POST['telefon'] ?? '');
 $email    = trim($_POST['email'] ?? '');
@@ -747,7 +747,7 @@ $ocazie   = $_POST['ocazie'] ?? '';
 $mesaj    = trim($_POST['mesaj'] ?? '');
 $newsletter = isset($_POST['newsletter']) ? 'da' : 'nu';
 
-// 2. Verificăm fiecare câmp, cu aceleași reguli ca în formular
+// 2. Verificam fiecare camp, cu aceleasi reguli ca in formular
 $erori = [];
 
 if ($nume === '' || mb_strlen($nume) > 100) {
@@ -778,7 +778,7 @@ if (mb_strlen($mesaj) > 500) {
     $erori[] = 'Mesajul poate avea cel mult 500 de caractere.';
 }
 
-// 3. Date greșite: afișăm erorile și ne oprim
+// 3. Date gresite: afisam erorile si ne oprim
 if (count($erori) > 0) {
     http_response_code(422);
     $titlu = 'Rezervare | Boabe';
@@ -799,17 +799,17 @@ if (count($erori) > 0) {
     exit;
 }
 
-// 4. Datele sunt bune: adăugăm un rând la sfârșitul fișierului
+// 4. Datele sunt bune: adaugam un rand la sfarsitul fisierului
 $rand = [date('Y-m-d H:i:s'), $data, $ora, $persoane, $zona, $nume, $telefon, $email, $ocazie, $mesaj, $newsletter];
 
 $fisier = fopen(FISIER_REZERVARI, 'a');
 fputcsv($fisier, $rand);
 fclose($fisier);
 
-// Lab 10: ținem minte numele vizitatorului 30 de zile, ca să-l salutăm
+// Lab 10: tinem minte numele vizitatorului 30 de zile, ca sa-l salutam
 setcookie('nume', $nume, time() + 30 * 24 * 3600);
 
-// 5. Trimitem browserul la pagina de mulțumire (Post/Redirect/Get)
+// 5. Trimitem browserul la pagina de multumire (Post/Redirect/Get)
 header('Location: multumim.php');
 exit;
 SFARSIT_FISIER
